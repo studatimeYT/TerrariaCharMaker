@@ -344,16 +344,19 @@ document.getElementById('export').addEventListener('click',()=>{
       rebuilt[off+9]=itemId>0?(Number(it.fav)||0)&1:0;
     }
 
-    // Encrypt with Terraria's standard AES-128-CBC + PKCS#7 padding
+    // Terraria Mobile uses AES-128-CBC with NO PKCS#7 padding.
+    // Zero-pad the plaintext to a complete AES block, then zero-fill the file
+    // to Terraria's minimum 4000-byte player-save size.
+    const plainLength=Math.ceil(rebuilt.length/16)*16;
+    const plain=new Uint8Array(plainLength);
+    plain.set(rebuilt);
     const encrypted=CryptoJS.AES.encrypt(
-      toWordArray(rebuilt),
+      toWordArray(plain),
       KEY,
-      {iv:KEY,mode:CryptoJS.mode.CBC,padding:CryptoJS.pad.Pkcs7}
+      {iv:KEY,mode:CryptoJS.mode.CBC,padding:CryptoJS.pad.NoPadding}
     );
     const ct=toBytes(encrypted.ciphertext);
-    // Terraria Mobile saves (both test.plr and kamal.plr) are padded with trailing 0x00 bytes to at least 4000 bytes.
-    const outLen=Math.max(4000,ct.length);
-    const out=new Uint8Array(outLen);
+    const out=new Uint8Array(Math.max(4000,ct.length));
     out.set(ct);
     const blob=new Blob([out],{type:'application/octet-stream'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');
